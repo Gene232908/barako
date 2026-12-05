@@ -2,21 +2,27 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-// Serves the Vercel function in api/contact.js during `npm run dev`, with env from .env.local.
-const contactApi = (): Plugin => ({
-  name: 'contact-api',
+// Serves the Vercel functions in api/ during `npm run dev`, with env from .env.local.
+const API_ROUTES = ['contact', 'outreach', 'outreach-cron']
+
+const devApi = (): Plugin => ({
+  name: 'dev-api',
   configureServer(server) {
     Object.assign(process.env, loadEnv(server.config.mode, process.cwd(), ''))
-    server.middlewares.use('/api/contact', async (req, res) => {
-      try {
-        const { default: handler } = await server.ssrLoadModule('/api/contact.js')
-        await handler(req, res)
-      } catch (err) {
-        server.config.logger.error(`[contact-api] ${err}`)
-        res.statusCode = 500
-        res.end(JSON.stringify({ ok: false, error: 'Server error' }))
-      }
-    })
+    for (const route of API_ROUTES) {
+      server.middlewares.use(`/api/${route}`, async (req, res, next) => {
+        // connect matches prefixes, so /api/outreach would also catch /api/outreach-cron.
+        if (req.url && req.url !== '/' && !req.url.startsWith('/?')) return next()
+        try {
+          const { default: handler } = await server.ssrLoadModule(`/api/${route}.js`)
+          await handler(req, res)
+        } catch (err) {
+          server.config.logger.error(`[api/${route}] ${err}`)
+          res.statusCode = 500
+          res.end(JSON.stringify({ ok: false, error: 'Server error' }))
+        }
+      })
+    }
   },
 })
 
@@ -25,6 +31,6 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     react(),
-    contactApi(),
+    devApi(),
   ],
 })

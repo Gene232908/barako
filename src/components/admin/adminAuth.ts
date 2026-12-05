@@ -52,6 +52,12 @@ export function lockAdmin() {
   return a ? signOut(a) : Promise.resolve();
 }
 
+/** The signed-in admin's Firebase ID token, for calling the admin-only API routes. */
+export async function adminIdToken(): Promise<string | null> {
+  const user = getAdminAuth()?.currentUser;
+  return user ? user.getIdToken() : null;
+}
+
 /** Calls back with whether the admin is signed in, now and on every change. */
 export function watchAdmin(cb: (signedIn: boolean) => void): () => void {
   const a = getAdminAuth();

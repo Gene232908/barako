@@ -4,6 +4,14 @@ import { subscribeToRecentVisitors, type VisitorSession } from '../../lib/fireba
 import { lockScroll } from '../../lib/smoothScroll';
 import { VisitorsChart, type DayPoint } from './VisitorsChart';
 import { lockAdmin, unlockAdmin, watchAdmin } from './adminAuth';
+import { Card } from './Card';
+import { OutreachPanel } from './OutreachPanel';
+
+type Tab = 'visitors' | 'outreach';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'visitors', label: 'Visitors' },
+  { id: 'outreach', label: 'Outreach' },
+];
 
 interface AdminDashboardProps {
   isOpen: boolean;
@@ -170,16 +178,6 @@ const Stat: React.FC<{ label: string; value: number; sub: string; live?: boolean
   </div>
 );
 
-const Card: React.FC<{ title: string; aside?: React.ReactNode; children: React.ReactNode }> = ({ title, aside, children }) => (
-  <section className="min-w-0 rounded-2xl border border-black/7 bg-white">
-    <header className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-4 sm:pt-5">
-      <h3 className="text-[13px] font-bold uppercase tracking-[-0.03em]">{title}</h3>
-      {aside}
-    </header>
-    <div className="p-4 sm:p-5 pt-3 sm:pt-4">{children}</div>
-  </section>
-);
-
 const VisitorLine: React.FC<{ s: VisitorSession }> = ({ s }) => (
   <div className="flex items-center gap-3 min-w-0">
     <span className="w-9 h-9 shrink-0 rounded-full bg-black/5 grid place-items-center">
@@ -205,6 +203,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [tab, setTab] = useState<Tab>('visitors');
 
   // Freeze the page underneath while the panel is open.
   useEffect(() => {
@@ -308,16 +307,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Admin — visitors"
+      aria-label="Admin"
       id="admin-panel"
       data-lenis-prevent
       className="fixed inset-0 z-300 overflow-y-auto overscroll-contain bg-[#f6f6f4] text-black"
     >
       <div className="sticky top-0 z-20 bg-[#f6f6f4]/95 border-b border-black/6">
         <div className="max-w-280 mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-baseline gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <span className="text-[14px] font-bold uppercase tracking-[-0.06em]">GW™</span>
-            <span className="text-[14px] font-medium uppercase tracking-[-0.06em] text-black/45">Visitors</span>
+            {unlocked ? (
+              <div role="tablist" aria-label="Admin sections" className="flex items-center rounded-full border border-black/10 bg-white p-0.5">
+                {TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === t.id}
+                    onClick={() => setTab(t.id)}
+                    className={`h-8 px-3.5 rounded-full text-[12px] font-semibold uppercase tracking-[-0.02em] transition cursor-pointer ${
+                      tab === t.id ? 'bg-black text-white' : 'text-black/50 hover:text-black'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="text-[14px] font-medium uppercase tracking-[-0.06em] text-black/45">Admin</span>
+            )}
           </div>
           <div className="flex items-center gap-2">
             {unlocked && (
@@ -346,6 +364,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
           <p className="py-24 text-center text-[13px] text-black/45">Loading…</p>
         ) : !unlocked ? (
           <LoginForm />
+        ) : tab === 'outreach' ? (
+          <OutreachPanel />
         ) : (
           <div className="flex flex-col gap-4 sm:gap-5 pt-6 sm:pt-8">
             {error && (

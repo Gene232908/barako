@@ -1,4 +1,9 @@
 {
+  "crons": [{ "path": "/api/outreach-cron", "schedule": "0 5 * * *" }],
+  "functions": {
+    "api/outreach.js": { "maxDuration": 60 },
+    "api/outreach-cron.js": { "maxDuration": 60 }
+  },
   "redirects": [
     {
       "source": "/(.*)",
