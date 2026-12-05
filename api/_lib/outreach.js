@@ -8,11 +8,12 @@
 //   CRON_SECRET                any long random string; Vercel sends it with every cron call
 import nodemailer from 'nodemailer';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 
 export const ADMIN_UID = 'catKluqXCUWv5Pr8I37aCtXwsPl2';
 export const ADMIN_EMAIL = 'gene@genemat.site';
+// The project's public web API key, the same one the site ships in src/lib/firebase.ts.
+const FIREBASE_WEB_API_KEY = 'AIzaSyA-dtqW6-g-SkTBiH-vhzPgRH1CL-WncPw';
 
 const DAY = 86_400_000;
 const MAX_PER_RUN = 40;
@@ -56,19 +57,23 @@ const adminApp = () => {
 
 export const db = () => getFirestore(adminApp());
 
-/** True when the request carries a Firebase ID token for the admin account. */
+/**
+ * True when the request carries a valid Firebase ID token for the admin account.
+ * Google's accounts:lookup rejects forged, expired or revoked tokens. firebase-admin/auth is avoided on
+ * purpose: it loads jwks-rsa → jose with require(), which crashes Vercel's Node 22 (ERR_REQUIRE_ESM).
+ */
 export async function isAdminRequest(req) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return false;
-  // Outside the try: a missing or broken FIREBASE_SERVICE_ACCOUNT is a setup error, not a bad login.
-  const auth = getAuth(adminApp());
-  try {
-    const user = await auth.verifyIdToken(token);
-    return user.uid === ADMIN_UID && user.email === ADMIN_EMAIL;
-  } catch {
-    return false;
-  }
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_WEB_API_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken: token }),
+  });
+  if (!res.ok) return false;
+  const user = (await res.json()).users?.[0];
+  return !!user && !user.disabled && user.localId === ADMIN_UID && user.email === ADMIN_EMAIL;
 }
 
 /** "2026-12-05" for the given instant in Philippine time. */
