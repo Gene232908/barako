@@ -79,6 +79,9 @@ export async function isAdminRequest(req) {
 /** "2026-12-05" for the given instant in Philippine time. */
 export const phDate = (ms) => new Date(ms + PH_OFFSET_MS).toISOString().slice(0, 10);
 
+/** Whole calendar days between two instants, counted in Philippine time. */
+export const phDaysBetween = (from, to) => Math.round((Date.parse(phDate(to)) - Date.parse(phDate(from))) / DAY);
+
 const escapeHtml = (s) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -176,7 +179,8 @@ const isDueFollowup = (r, settings, now) =>
   r.sentAt &&
   !r.followupAt &&
   (r.followupAttempts || 0) < MAX_ATTEMPTS &&
-  now - r.sentAt >= settings.followupDays * DAY;
+  // By calendar day: the daily run starts at a different minute each day, so a 24h count could slip a day.
+  phDaysBetween(r.sentAt, now) >= settings.followupDays;
 
 /**
  * Sends what is due: the first email to every ticked recipient that never got it, and the follow-up

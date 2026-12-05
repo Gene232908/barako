@@ -35,7 +35,6 @@ import {
   type Recipient,
 } from './outreach';
 
-const DAY = 86_400_000;
 const STUCK_AFTER = 10 * 60_000;
 const MAX_ATTEMPTS = 3;
 
@@ -172,7 +171,14 @@ const followupDue = (r: Recipient, s: OutreachSettings, now: number) =>
   !!s.followupBody.trim() &&
   s.followupDays > 0 &&
   (r.followupAttempts ?? 0) < MAX_ATTEMPTS &&
-  now - r.sentAt >= s.followupDays * DAY;
+  now >= followupDate(r.sentAt, s.followupDays);
+
+// Same rule as the server: due on the Nth calendar day after sending, in Philippine time.
+const PH_OFFSET = 8 * 3_600_000;
+const followupDate = (sentAt: number, days: number) => {
+  const d = new Date(sentAt + PH_OFFSET);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + days) - PH_OFFSET;
+};
 
 const statusOf = (r: Recipient, s: OutreachSettings, now: number): { tone: Tone; text: string; title?: string } => {
   if (r.sendingAt && now - r.sendingAt > STUCK_AFTER)
@@ -185,17 +191,17 @@ const statusOf = (r: Recipient, s: OutreachSettings, now: number): { tone: Tone;
       return { tone: 'red', text: (r.attempts ?? 0) >= MAX_ATTEMPTS ? 'Failed · stopped' : 'Failed · will retry', title: r.lastError ?? undefined };
     case 'sent': {
       if (!s.followupBody.trim() || s.followupDays <= 0) return { tone: 'green', text: `Sent ${day(r.sentAt!)}` };
-      const due = r.sentAt! + s.followupDays * DAY;
+      const due = followupDate(r.sentAt!, s.followupDays);
       return {
         tone: 'green',
-        text: due <= now ? `Sent ${day(r.sentAt!)} · follow-up due` : `Sent ${day(r.sentAt!)} · follow-up ${day(due)}`,
+        text: due <= now ? `Sent ${day(r.sentAt!)} · follow-up due` : `Sent ${day(r.sentAt!)} · follow-up ${day(due)}, 1 PM`,
         title: r.lastError ? `Follow-up error: ${r.lastError}` : undefined,
       };
     }
     case 'followed-up':
       return { tone: 'blue', text: `Followed up ${day(r.followupAt!)}` };
     case 'replied':
-      return { tone: 'blue', text: 'Replied' };
+      return { tone: 'blue', text: 'Replied · no follow-up', title: 'You marked this employer as replied, so the follow-up is skipped.' };
     case 'opted-out':
       return { tone: 'neutral', text: 'Opted out' };
   }
@@ -844,11 +850,21 @@ export const OutreachPanel: React.FC = () => {
                           {canMarkReplied && (
                             <button
                               type="button"
-                              title="They replied: skip the follow-up"
+                              title="Use this when the employer answered you. Their follow-up will not be sent."
                               onClick={() => updateRecipient(r.id, { status: 'replied' }).catch(fail)}
                               className="h-7 px-2.5 rounded-full text-[10px] font-semibold uppercase text-black/55 hover:text-black hover:bg-black/5 cursor-pointer"
                             >
-                              Replied
+                              Mark replied
+                            </button>
+                          )}
+                          {r.status === 'replied' && (
+                            <button
+                              type="button"
+                              title="Undo: send their follow-up as planned"
+                              onClick={() => updateRecipient(r.id, { status: r.followupAt ? 'followed-up' : r.sentAt ? 'sent' : 'pending' }).catch(fail)}
+                              className="h-7 px-2.5 rounded-full text-[10px] font-semibold uppercase text-black/55 hover:text-black hover:bg-black/5 cursor-pointer"
+                            >
+                              Undo
                             </button>
                           )}
                           {canRetry && (
