@@ -359,7 +359,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
         </div>
       </div>
 
-      <div className="max-w-280 mx-auto px-4 sm:px-8 pb-16">
+      <div className={`max-w-280 mx-auto px-4 sm:px-8 ${unlocked && tab === 'outreach' ? 'pb-6' : 'pb-16'}`}>
         {unlocked === null ? (
           <p className="py-24 text-center text-[13px] text-black/45">Loading…</p>
         ) : !unlocked ? (
