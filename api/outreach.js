@@ -8,7 +8,12 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return send(res, 405, { ok: false, error: 'Method not allowed' });
   }
-  if (!(await isAdminRequest(req))) return send(res, 401, { ok: false, error: 'Sign in again.' });
+  try {
+    if (!(await isAdminRequest(req))) return send(res, 401, { ok: false, error: 'Your admin session expired. Lock, then sign in again.' });
+  } catch (err) {
+    console.error('[outreach] setup error:', err);
+    return send(res, 500, { ok: false, error: String(err?.message || err) });
+  }
 
   let body;
   try {

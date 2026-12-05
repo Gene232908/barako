@@ -42,8 +42,13 @@ export const readBody = async (req) => {
 const adminApp = () => {
   if (getApps().length) return getApps()[0];
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set');
-  const account = JSON.parse(raw);
+  if (!raw) throw new Error('Server setup: FIREBASE_SERVICE_ACCOUNT is not set.');
+  let account;
+  try {
+    account = JSON.parse(raw);
+  } catch {
+    throw new Error('Server setup: FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole key file.');
+  }
   // Pasting the key into an env var often turns its newlines into literal "\n".
   if (account.private_key) account.private_key = account.private_key.replace(/\\n/g, '\n');
   return initializeApp({ credential: cert(account) });
@@ -56,8 +61,10 @@ export async function isAdminRequest(req) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return false;
+  // Outside the try: a missing or broken FIREBASE_SERVICE_ACCOUNT is a setup error, not a bad login.
+  const auth = getAuth(adminApp());
   try {
-    const user = await getAuth(adminApp()).verifyIdToken(token);
+    const user = await auth.verifyIdToken(token);
     return user.uid === ADMIN_UID && user.email === ADMIN_EMAIL;
   } catch {
     return false;

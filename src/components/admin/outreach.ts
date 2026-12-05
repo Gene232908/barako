@@ -221,14 +221,22 @@ export async function updateMany(ids: string[], patch: Partial<Omit<Recipient, '
 export async function callOutreach(action: 'test' | 'run') {
   const token = await adminIdToken();
   if (!token) return { ok: false, error: 'Sign in again.' };
+  let res: Response;
   try {
-    const res = await fetch('/api/outreach', {
+    res = await fetch('/api/outreach', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ action }),
     });
-    return (await res.json()) as { ok: boolean; error?: string; to?: string; sent?: number; followups?: number; failed?: number; left?: number; note?: string };
   } catch {
-    return { ok: false, error: "Can't reach the server." };
+    return { ok: false, error: "Can't reach the server. Check your connection." };
+  }
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as { ok: boolean; error?: string; to?: string; sent?: number; followups?: number; failed?: number; left?: number; note?: string };
+  } catch {
+    // Vercel answers with a plain-text page when the function itself crashes or times out.
+    const code = text.match(/FUNCTION_[A-Z_]+/)?.[0];
+    return { ok: false, error: `Server error ${res.status}${code ? ` (${code})` : ''}. Check Vercel → Logs for /api/outreach.` };
   }
 }
