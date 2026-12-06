@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "GW Auto-apply",
+  "version": "1.2.3",
+  "description": "Fills and submits job applications from Gene's CV, one at a time, when the admin Jobs tab sends them.",
+  "permissions": ["scripting", "tabs", "tabGroups", "webNavigation"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.genemat.site/*", "https://genemat.site/*", "http://localhost:5173/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

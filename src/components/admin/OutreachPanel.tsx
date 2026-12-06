@@ -34,19 +34,11 @@ import {
   type OutreachSettings,
   type Recipient,
 } from './outreach';
+import { Chip, Count, LiquidToggle, Segmented } from './ui';
+import { btn, btnDark, btnLight, iconBtn, label, panel, textarea, type Tone } from './styles';
 
 const STUCK_AFTER = 10 * 60_000;
 const MAX_ATTEMPTS = 3;
-
-const textarea =
-  'w-full rounded-xl border border-black/12 bg-white px-3.5 py-3 text-[14px] leading-relaxed outline-none transition focus:border-black placeholder:text-black/30 resize-none';
-const label = 'block text-[11px] font-semibold uppercase tracking-[-0.01em] text-black/50 mb-1.5';
-const btn =
-  'h-9 px-4 rounded-full text-[12px] font-semibold uppercase tracking-[-0.02em] transition cursor-pointer disabled:opacity-40 disabled:cursor-default inline-flex items-center justify-center gap-1.5 whitespace-nowrap';
-const btnDark = `${btn} bg-black text-white hover:bg-black/85`;
-const btnLight = `${btn} border border-black/10 bg-white hover:border-black/30`;
-const iconBtn = 'w-8 h-8 shrink-0 rounded-full grid place-items-center transition cursor-pointer';
-const panel = 'min-w-0 rounded-2xl border border-black/7 bg-white flex flex-col';
 
 const kb = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`);
 const when = (ms: number) =>
@@ -55,110 +47,6 @@ const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /* ------------------------------------------------------------------------------------------- */
-
-const LiquidToggle: React.FC<{ on: boolean; disabled?: boolean; onChange: (on: boolean) => void; label: string }> = ({
-  on,
-  disabled,
-  onChange,
-  label: text,
-}) => {
-  const [pressed, setPressed] = useState(false);
-  const [moving, setMoving] = useState<'left' | 'right' | null>(null);
-  const [flips, setFlips] = useState(0);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  // Release on the window too: the pointer can leave the small switch before the button sees pointerup.
-  useEffect(() => {
-    if (!pressed) return;
-    const up = () => setPressed(false);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-    return () => {
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-    };
-  }, [pressed]);
-
-  const flip = () => {
-    if (disabled) return;
-    setMoving(on ? 'left' : 'right');
-    setFlips((n) => n + 1);
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setMoving(null), 600);
-    onChange(!on);
-  };
-  const release = () => setPressed(false);
-
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={text}
-      disabled={disabled}
-      onClick={flip}
-      onPointerDown={() => !disabled && setPressed(true)}
-      onPointerUp={release}
-      onPointerLeave={release}
-      onPointerCancel={release}
-      data-on={on}
-      data-glass={pressed || moving !== null}
-      data-moving={moving ?? undefined}
-      className="liquid-toggle"
-    >
-      <span className="liquid-toggle__knob">
-        {/* Keyed so the stretch animation restarts on every flip. */}
-        <span key={flips} className="liquid-toggle__bubble" />
-      </span>
-    </button>
-  );
-};
-
-type Tone = 'neutral' | 'green' | 'blue' | 'red' | 'amber';
-const TONES: Record<Tone, string> = {
-  neutral: 'bg-black/5 text-black/55',
-  green: 'bg-[#e7f6ec] text-[#16733e]',
-  blue: 'bg-[#e8f0fd] text-[#1d4fb8]',
-  red: 'bg-[#fdecea] text-[#8a2a22]',
-  amber: 'bg-[#fdf3e1] text-[#8a5a12]',
-};
-const Chip: React.FC<{ tone: Tone; children: React.ReactNode; title?: string }> = ({ tone, children, title }) => (
-  <span title={title} className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase whitespace-nowrap ${TONES[tone]}`}>
-    {children}
-  </span>
-);
-
-const Segmented = <T extends string>({
-  value,
-  options,
-  onChange,
-  size = 'md',
-}: {
-  value: T;
-  options: { id: T; label: React.ReactNode }[];
-  onChange: (v: T) => void;
-  size?: 'md' | 'sm';
-}) => (
-  <div role="tablist" className="inline-flex items-center rounded-full bg-black/5 p-0.5">
-    {options.map((o) => (
-      <button
-        key={o.id}
-        type="button"
-        role="tab"
-        aria-selected={value === o.id}
-        onClick={() => onChange(o.id)}
-        className={`rounded-full font-semibold uppercase tracking-[-0.02em] transition cursor-pointer inline-flex items-center gap-1.5 ${
-          size === 'md' ? 'h-8 px-3.5 text-[12px]' : 'h-7 px-2.5 text-[10.5px]'
-        } ${value === o.id ? 'bg-white text-black shadow-[0_1px_3px_rgba(0,0,0,0.12)]' : 'text-black/50 hover:text-black'}`}
-      >
-        {o.label}
-      </button>
-    ))}
-  </div>
-);
-
-const Count: React.FC<{ n: number }> = ({ n }) => <span className="tabular-nums text-black/40 font-medium">{n}</span>;
 
 /* ------------------------------------------------------------------------------------------- */
 

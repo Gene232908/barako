@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // Serves the Vercel functions in api/ during `npm run dev`, with env from .env.local.
-const API_ROUTES = ['contact', 'outreach', 'outreach-cron']
+const API_ROUTES = ['contact', 'outreach', 'outreach-cron', 'jobs', 'jobs-cron']
 
 const devApi = (): Plugin => ({
   name: 'dev-api',

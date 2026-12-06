@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Monitor, Smartphone, Tablet, X, Lock, ArrowUpRight } from 'lucide-react';
 import { subscribeToRecentVisitors, type VisitorSession } from '../../lib/firebase';
 import { lockScroll } from '../../lib/smoothScroll';
@@ -7,10 +7,14 @@ import { lockAdmin, unlockAdmin, watchAdmin } from './adminAuth';
 import { Card } from './Card';
 import { OutreachPanel } from './OutreachPanel';
 
-type Tab = 'visitors' | 'outreach';
+// Loaded only when the Jobs tab is first opened.
+const JobsPanel = lazy(() => import('./JobsPanel'));
+
+type Tab = 'visitors' | 'outreach' | 'jobs';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'visitors', label: 'Visitors' },
   { id: 'outreach', label: 'Outreach' },
+  { id: 'jobs', label: 'Jobs' },
 ];
 
 interface AdminDashboardProps {
@@ -325,7 +329,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
                     role="tab"
                     aria-selected={tab === t.id}
                     onClick={() => setTab(t.id)}
-                    className={`h-8 px-3.5 rounded-full text-[12px] font-semibold uppercase tracking-[-0.02em] transition cursor-pointer ${
+                    className={`h-8 px-2.5 sm:px-3.5 rounded-full text-[11px] sm:text-[12px] font-semibold uppercase tracking-[-0.02em] transition cursor-pointer ${
                       tab === t.id ? 'bg-black text-white' : 'text-black/50 hover:text-black'
                     }`}
                   >
@@ -366,6 +370,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
           <LoginForm />
         ) : tab === 'outreach' ? (
           <OutreachPanel />
+        ) : tab === 'jobs' ? (
+          <Suspense fallback={<p className="py-24 text-center text-[13px] text-black/45">Loading…</p>}>
+            <JobsPanel />
+          </Suspense>
         ) : (
           <div className="flex flex-col gap-4 sm:gap-5 pt-6 sm:pt-8">
             {error && (

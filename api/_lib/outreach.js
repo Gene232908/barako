@@ -4,16 +4,13 @@
 // Env vars:
 //   SMTP_USER / SMTP_PASS / SMTP_HOST / SMTP_PORT  same as api/contact.js (Gmail App Password)
 //   CONTACT_TO                 where test emails go (defaults to SMTP_USER)
-//   FIREBASE_SERVICE_ACCOUNT   the service-account JSON from Firebase → Project settings → Service accounts
+//   FIREBASE_SERVICE_ACCOUNT   see api/_lib/server.js
 //   CRON_SECRET                any long random string; Vercel sends it with every cron call
 import nodemailer from 'nodemailer';
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { db } from './server.js';
 
-export const ADMIN_UID = 'catKluqXCUWv5Pr8I37aCtXwsPl2';
-export const ADMIN_EMAIL = 'gene@genemat.site';
-// The project's public web API key, the same one the site ships in src/lib/firebase.ts.
-const FIREBASE_WEB_API_KEY = 'AIzaSyA-dtqW6-g-SkTBiH-vhzPgRH1CL-WncPw';
+// Re-exported so api/outreach.js and api/outreach-cron.js keep importing from here.
+export { ADMIN_EMAIL, ADMIN_UID, db, isAdminRequest, readBody, send } from './server.js';
 
 const DAY = 86_400_000;
 const MAX_PER_RUN = 40;
@@ -22,59 +19,6 @@ const GAP_MS = 1500;
 // vercel.json caps these functions at 60s; stop starting new emails well before that.
 const TIME_BUDGET_MS = 45_000;
 const PH_OFFSET_MS = 8 * 3_600_000;
-
-export const send = (res, status, data) => {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(data));
-};
-
-export const readBody = async (req) => {
-  if (req.body && typeof req.body === 'object') return req.body;
-  if (typeof req.body === 'string') return JSON.parse(req.body || '{}');
-  let raw = '';
-  for await (const chunk of req) {
-    raw += chunk;
-    if (raw.length > 20000) throw new Error('Body too large');
-  }
-  return JSON.parse(raw || '{}');
-};
-
-const adminApp = () => {
-  if (getApps().length) return getApps()[0];
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) throw new Error('Server setup: FIREBASE_SERVICE_ACCOUNT is not set.');
-  let account;
-  try {
-    account = JSON.parse(raw);
-  } catch {
-    throw new Error('Server setup: FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole key file.');
-  }
-  // Pasting the key into an env var often turns its newlines into literal "\n".
-  if (account.private_key) account.private_key = account.private_key.replace(/\\n/g, '\n');
-  return initializeApp({ credential: cert(account) });
-};
-
-export const db = () => getFirestore(adminApp());
-
-/**
- * True when the request carries a valid Firebase ID token for the admin account.
- * Google's accounts:lookup rejects forged, expired or revoked tokens. firebase-admin/auth is avoided on
- * purpose: it loads jwks-rsa → jose with require(), which crashes Vercel's Node 22 (ERR_REQUIRE_ESM).
- */
-export async function isAdminRequest(req) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return false;
-  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_WEB_API_KEY}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ idToken: token }),
-  });
-  if (!res.ok) return false;
-  const user = (await res.json()).users?.[0];
-  return !!user && !user.disabled && user.localId === ADMIN_UID && user.email === ADMIN_EMAIL;
-}
 
 /** "2026-12-05" for the given instant in Philippine time. */
 export const phDate = (ms) => new Date(ms + PH_OFFSET_MS).toISOString().slice(0, 10);
